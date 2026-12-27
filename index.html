@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ReplyDesk · Support</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;width:min(1180px,92%);font:16px/1.5 system-ui;color:#22272a;background:#f5f5f1}
+header,.row,form{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:space-between}
+header{padding:24px 0;font-size:23px;font-weight:750;letter-spacing:-1px;color:#402870}
+small,label{font:600 12px/1.6 system-ui;letter-spacing:.06em;text-transform:uppercase}
+section{background:#402870;color:white;margin-bottom:24px;border-radius:22px;padding:clamp(20px,4vw,48px);position:relative;overflow:hidden;isolation:isolate}
+section:after{content:'';position:absolute;right:-75px;top:-100px;width:380px;height:380px;border-radius:50%;background:repeating-radial-gradient(circle,transparent 0 10px,#ffc4e4 11px 12px);opacity:.26;z-index:-1}
+h1{font-size:clamp(34px,5vw,64px);letter-spacing:-.06em;margin:0 0 12px;line-height:1.1}
+h2{letter-spacing:-.04em;font-size:24px;margin:6px 0 16px}
+section b{color:#ffc4e4;font-size:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px}
+article,form,aside{background:white;border:1px solid #dedfda;border-radius:16px;padding:20px;overflow-wrap:anywhere;min-width:0}
+form,aside{margin:18px 0}
+form{align-items:end}
+label{display:grid;gap:5px;flex:1;min-width:min(145px,100%)}
+input,select,button{background:white;color:#402870;border:1px solid #c6cbc8;border-radius:9px;font:500 15px system-ui;padding:11px;min-width:0;max-width:100%}
+button{background:#402870;border-color:transparent;color:white;font-weight:650;cursor:pointer;padding-inline:18px}
+button:hover{opacity:.85}
+button:disabled{opacity:.45;cursor:default}
+.line{border-top:1px solid #e6e6e1;padding:14px 0}
+.line b{display:block}
+output{color:#402870;font-weight:650;display:block;margin-bottom:10px}
+footer{padding:24px 0;color:#626667;font-size:13px}
+figure{margin:0 0 16px;text-align:center;border-radius:10px;padding:20px}
+figure b{display:inline-block;background:#fff8e6;color:#402870;width:100px;padding:20px 0;border-block:5px double;font:24px Georgia;box-shadow:8px 10px 16px #0002}
+.split{display:grid;grid-template-columns:minmax(220px,1fr) 2fr;gap:20px;align-items:start}
+nav{display:grid;gap:10px;min-width:0}
+.entry{background:white;text-align:left;color:#402870;overflow-wrap:anywhere}
+.entry.chosen{border-left:6px solid #402870;background:#ffc4e4}
+.entry h2{font-size:19px;margin:6px 0}
+details{margin-bottom:20px}summary{cursor:pointer;font-weight:bold;color:#402870}
+textarea{border:1px solid #ccc;border-radius:10px;min-height:90px;font:16px system-ui;padding:12px;max-width:100%}
+progress{width:100%;accent-color:#402870}
+@media(max-width:750px){.split{grid-template-columns:1fr}}
+@media print{header,nav,details,form,footer,section,button,output{display:none!important}.split{display:block}article{border:none}}
+</style>
+<header>◩ ReplyDesk <small>Local workspace / Demo</small></header>
+<output role="status"></output><main>Loading…</main>
+<footer>ReplyDesk · Portfolio edition by Abubakar Shahid · Use sample data only</footer>
+<script>
+const main=document.querySelector('main')
+const notice=document.querySelector('output')
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const money=n=>'Rs '+n.toLocaleString('en-US')
+let state,busy=false
+async function sync(body){
+  if(busy)return
+  busy=true
+  main.inert=true
+  try{
+    const response=await fetch('/api',body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
+    const result=await response.json()
+    if(!response.ok)throw Error(result.error)
+    state=result
+    notice.textContent=body?'Saved successfully.':''
+    draw()
+    return true
+  }catch(error){
+    notice.textContent=error.message
+    window.scrollTo(0,0)
+  }finally{busy=false;main.inert=false}
+}
+let selected,filter='All'
+const statuses=['Open','Waiting','Resolved']
+function draw(){
+  const {tickets,messages}=state
+  const list=tickets.filter(t=>filter==='All'||t.status===filter)
+  const t=list.find(t=>t.id===selected)||list[0]
+  main.innerHTML=`<section><h1>Support inbox</h1><b>${tickets.filter(t=>t.status!=='Resolved').length} active</b> · ${tickets.filter(t=>t.status==='Resolved').length} resolved</section>
+  <details><summary>＋ New ticket</summary><form id="open">
+  <label>Customer<input name="customer" required maxlength="60"></label><label>Subject<input name="subject" maxlength="60" required></label>
+  <label>Priority<select name="priority"><option>Normal</option><option>High</option><option>Low</option></select></label>
+  <label style="flex-basis:100%">Message<textarea name="body" required maxlength="1500"></textarea></label><button>Open ticket</button></form></details>
+  <div class="split"><nav><select aria-label="Filter tickets" id="filter">${['All',...statuses].map(s=>`<option ${s===filter?'selected':''}>${s}</option>`).join('')}</select>
+  ${list.map(x=>`<button data-ticket="${x.id}" class="entry ${x===t?'chosen':''}"><small>#${x.id} · ${x.priority} · ${x.status}</small><h2>${esc(x.subject)}</h2>${esc(x.customer)}</button>`).join('')}</nav>
+  ${t?`<article><small>Ticket #${t.id} / ${esc(t.customer)}</small><h2>${esc(t.subject)}</h2>
+  <form id="update" data-id="${t.id}"><label>Assigned to<input required name="owner" maxlength="60"></label>
+  <label>Status<select name="status">${statuses.map(s=>`<option ${s===t.status?'selected':''}>${s}</option>`).join('')}</select></label><button>Update</button></form>
+  ${messages.filter(m=>m.ticket===t.id).map(m=>`<div class="line"><small>${esc(m.author)} · ${m.posted} UTC</small><p style="white-space:pre-wrap">${esc(m.body)}</p></div>`).join('')}
+  ${t.status==='Resolved'?'Reopen to reply.':`<form id="reply" data-id="${t.id}"><label>Local reply<textarea name="body" maxlength="1500" required></textarea></label><button>Save reply</button></form>`}</article>`:'No tickets in this view.'}</div>`
+  if(t)main.querySelector('[name=owner]').value=t.owner
+}
+main.onchange=e=>{if(e.target.id==='filter'){filter=e.target.value;draw()}}
+main.onclick=e=>{
+  const btn=e.target.closest('[data-ticket]')
+  if(btn){selected=+btn.dataset.ticket;draw()}
+}
+main.onsubmit=async e=>{
+  e.preventDefault()
+  const action=e.target.id
+  if(action==='open')filter='All'
+  if(await sync({...Object.fromEntries(new FormData(e.target)),action,id:+e.target.dataset.id}) && action==='open'){
+    selected=Math.max(...state.tickets.map(t=>t.id))
+    draw()
+  }
+}
+sync()
+</script>
+</html>
